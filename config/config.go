@@ -11,16 +11,32 @@ import (
 )
 
 type Config struct {
-	Bind        string `yaml:"bind"`
-	Port        int    `yaml:"port"`
-	Databases   int    `yaml:"databases"`
-	AofFile     string `yaml:"aof_file"`
-	LogFile     string `yaml:"log_file"`
-	LogLevel    string `yaml:"log_level"`
-	RequirePass string `yaml:"requirepass"`
-	WebAdmin    bool   `yaml:"web_admin"`
-	WebBind     string `yaml:"web_bind"`
-	WebPort     int    `yaml:"web_port"`
+	Bind        string        `yaml:"bind"`
+	Port        int           `yaml:"port"`
+	Databases   int           `yaml:"databases"`
+	AofFile     string        `yaml:"aof_file"`
+	LogFile     string        `yaml:"log_file"`
+	LogLevel    string        `yaml:"log_level"`
+	RequirePass string        `yaml:"requirepass"`
+	WebAdmin    bool          `yaml:"web_admin"`
+	WebBind     string        `yaml:"web_bind"`
+	WebPort     int           `yaml:"web_port"`
+	Cluster     ClusterConfig `yaml:"cluster"`
+}
+
+type ClusterConfig struct {
+	Enabled    bool          `yaml:"enabled"`
+	NodeID     string        `yaml:"node_id"`
+	SlotsStart int           `yaml:"slots_start"`
+	SlotsEnd   int           `yaml:"slots_end"`
+	Peers      []ClusterPeer `yaml:"peers"`
+}
+
+type ClusterPeer struct {
+	Host       string `yaml:"host"`
+	Port       int    `yaml:"port"`
+	SlotsStart int    `yaml:"slots_start"`
+	SlotsEnd   int    `yaml:"slots_end"`
 }
 
 var Global Config

@@ -7,6 +7,7 @@ import (
 	"net"
 	"strings"
 
+	"godis/cluster"
 	"godis/commands"
 	"godis/config"
 	"godis/datastore"
@@ -117,6 +118,30 @@ func (s *Server) handleClient(conn net.Conn) {
 				conn.Write([]byte(reply))
 			}
 			continue
+		}
+
+		// 集群模式路由：检查 key 是否在本地 slot 范围，不在则返回 MOVED
+		if config.Global.Cluster.Enabled {
+			clusterKey := cluster.GetCommandKey(cmdName, args)
+			if clusterKey != "" {
+				slot := cluster.SlotForKey(clusterKey)
+
+				// 检查迁移状态
+				if importing := cluster.IsSlotImporting(slot); importing {
+					conn.Write([]byte("-ASKING\r\n" + cluster.ASKError(slot, config.Global.Bind, config.Global.Port)))
+					continue
+				}
+				if migrating, target := cluster.IsSlotMigrating(slot); migrating {
+					conn.Write([]byte(cluster.RedirectError(slot, target, config.Global.Port)))
+					continue
+				}
+
+				if !cluster.IsMySlot(slot) {
+					host, port := cluster.FindSlotNode(slot)
+					conn.Write([]byte(cluster.RedirectError(slot, host, port)))
+					continue
+				}
+			}
 		}
 
 		reply, cmd, ok := commands.Execute(cmdName, ctx)

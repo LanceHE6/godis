@@ -8,7 +8,7 @@ LDFLAGS = -X godis/version.Version=$(VERSION) \
 
 OUTPUT_DIR = build
 
-.PHONY: all build clean test test-integration build-all docker-build
+.PHONY: all build clean test test-integration build-all docker-build benchmark cluster compare
 
 # Docker 构建（自动注入版本、构建时间、Git Commit）
 docker-build:
@@ -55,15 +55,37 @@ build-windows-amd64:
 
 # 单元测试
 test:
-	go test ./...
+	@mkdir -p integration/reports
+	go test -json -count=1 ./... > integration/reports/test-output.json; \
+	EXIT=$$?; \
+	PATH=$$PATH:$(shell go env GOPATH)/bin go-test-report -o integration/reports/test-report.html < integration/reports/test-output.json; \
+	echo "=> integration/reports/test-report.html"; \
+	exit $$EXIT
 
 # 集成测试
 test-integration:
-	go test -v ./integration/ -count=1
+	@mkdir -p integration/reports
+	cd integration && go test -json -count=1 -v -timeout 120s > reports/integration-output.json; \
+	EXIT=$$?; \
+	PATH=$$PATH:$(shell go env GOPATH)/bin go-test-report -o reports/integration-report.html < reports/integration-output.json; \
+	echo "=> integration/reports/integration-report.html"; \
+	exit $$EXIT
 
 # 性能压测
 benchmark:
 	@bash benchmark/run.sh
+
+# 启动 3 节点本地集群
+cluster:
+	go build -o godis .
+	-pkill -f "godis --config" 2>/dev/null; sleep 1
+	./godis --config etc/godis-node1.yaml &>/dev/null &
+	./godis --config etc/godis-node2.yaml &>/dev/null &
+	./godis --config etc/godis-node3.yaml &>/dev/null &
+	sleep 1
+	@echo "Cluster started: ports 6381/6382/6383"
+	@echo "Connect: redis-cli -c -p 6381"
+	@echo "  Stop:  pkill -f 'godis --config'"
 
 # 横向对比 Redis vs godis
 compare:
